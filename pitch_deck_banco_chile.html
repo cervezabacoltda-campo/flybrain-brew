@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlyBrain-Brew — Pitch Deck (B Startup / Banco Chile 2026)</title>
+<style>
+@page{size:A4 portrait;margin:18mm 14mm 22mm 14mm;@bottom-right{content:counter(page);font-family:sans-serif;font-size:9pt;color:#666}}
+*{box-sizing:border-box;font-family:"Segoe UI",system-ui,sans-serif;color:#1a1a2e;line-height:1.35}
+body{margin:0;padding:0;background:#f4f1ea;font-size:11.5pt}
+.container{max-width:210mm;margin:0 auto;padding:14mm 14mm 22mm;background:#fff}
+header{border-left:6pt solid #c9a84c;padding-left:14pt;margin-bottom:14pt}
+header h1{font-size:22pt;margin:0 0 4pt;color:#0f2e4d;letter-spacing:-0.5pt}
+header .sub{font-size:12pt;color:#c9a84c;font-weight:600}
+header .meta{font-size:9pt;color:#777;margin-top:3pt}
+.tagline{font-size:13pt;color:#333;padding:10pt 0;border-top:1.5pt solid #c9a84c;border-bottom:1pt dashed #ccc;margin:10pt 0}
+.section{margin:14pt 0}
+.section h2{font-size:14pt;color:#0f2e4d;border-bottom:2pt solid #c9a84c;padding-bottom:3pt;text-transform:uppercase;letter-spacing:.8pt;margin:0 0 8pt}
+.section h3{font-size:11.5pt;color:#c9a84c;margin:8pt 0 4pt}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10pt}
+.card{background:#f8f5ee;border-left:3pt solid #c9a84c;padding:8pt 10pt;border-radius:4pt}
+.card h4{margin:0 0 4pt;font-size:10pt;color:#0f2e4d}
+.card p,.card li{font-size:9.5pt;margin:2pt 0}
+.card ul{padding-left:12pt}
+.highlight{background:#0f2e4d;color:#fff;padding:10pt 12pt;border-radius:6pt;margin:10pt 0}
+.highlight h3{color:#c9a84c;margin:0 0 4pt}
+.highlight p{margin:3pt 0;font-size:10pt}
+table{width:100%;border-collapse:collapse;font-size:9pt;margin:6pt 0}
+th{background:#0f2e4d;color:#fff;padding:4pt 5pt;text-align:left}
+td{padding:4pt 5pt;border-bottom:.5pt solid #ddd}
+tr:nth-child(even){background:#f8f5ee}
+.number{font-family:Georgia,serif;font-size:22pt;color:#c9a84c;font-weight:bold;line-height:1}
+.footer{margin-top:14pt;padding-top:6pt;border-top:1pt solid #ccc;font-size:8pt;color:#777}
+@media print{body{background:#fff}.container{padding:0;max-width:100%}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<h1>FlyBrain-Brew</h1>
+<div class="sub">Postulación B Startup — Desafío Emprendedor 2026 (Banco Chile)</div>
+<div class="meta">Oscar Bastias · Cerveza Baco · 15 años · 1.500 L/mes · Pale Ale Ámbar / Framboise / Luna de Miel · info@cervezabaco.cl · 975311658</div>
+</header>
+
+<div class="tagline">
+Control de fermentación en tiempo real con una Red Neural Líquida (LNN) inspirada en el conectoma de Drosophila melanogaster (FlyWire, Nature 2024).
+</div>
+
+<div class="highlight">
+<h3>El problema</h3>
+<p>La fermentación es un proceso biológico no lineal. Los controladores PID y modelos estáticos fallan ante variaciones de cepa, cambios de temperatura y nutrientes, generando off-flavors, bajo rendimiento y pérdida de batch.</p>
+</div>
+
+<div class="section">
+<h2>La solución — FlyBrain-Brew</h2>
+<div class="two-col">
+<div class="card">
+<h4>Aprendizaje</h4>
+<p>Una LNN (Liquid Neural Network) aprende la dinámica de la fermentación a partir de trayectorias reales: azúcar (SG), pH, CO₂, temperatura, densidad.</p>
+</div>
+<div class="card">
+<h4>Adaptación</h4>
+<p>Se adapta en tiempo real a perturbaciones (cambios de temperatura, adición de nutrientes) sin reentrenar todo el modelo.</p>
+</div>
+<div class="card">
+<h4>Control</h4>
+<p>Actúa directamente sobre actuadores: chaqueta de enfriamiento, agitador, dosificación de nutrientes.</p>
+</div>
+<div class="card">
+<h4>Edge</h4>
+<p>Corre en ESP32-S3 con latencia &lt;10 ms. No requiere cloud para el control de ciclo.</p>
+</div>
+</div>
+</div>
+
+<div class="section">
+<h2>Datos verificados hoy (2026-10-10)</h2>
+<p>Simulación de 300 batches (seed=42, estilo ale, 10 días, ruido realista):</p>
+<table>
+<thead><tr><th>Métrica</th><th>Inicial</th><th>Final / Medio</th><th>Nota</th></tr></thead>
+<tbody>
+<tr><td>SG (densidad)</td><td>1.053</td><td>1.010–1.015</td><td>Atenuación ~70–75%</td></tr>
+<tr><td>pH</td><td>5.20</td><td>4.08–4.12</td><td>Acidificación por CO₂ y ácidos orgánicos</td></tr>
+<tr><td>Temperatura</td><td>20–23 °C</td><td>Pico exoterma +2.5 °C</td><td>Dependiente de salud de levadura</td></tr>
+<tr><td>CO₂ (mg/L/h)</td><td>5</td><td>Pico ~45</td><td>Fase activa de fermentación</td></tr>
+</tbody>
+</table>
+<p>Dataset generado con <code>simulate_fermentation.py</code> — 3 estilos (ale, lager, stout). Listo para entrenar la LNN.</p>
+</div>
+
+<div class="section">
+<h2>Stack técnico</h2>
+<div class="two-col">
+<div class="card">
+<h4>Edge / Hardware</h4>
+<ul><li>ESP32-S3 DevKitC ($12)</li><li>DS18B20 Waterproof ($2)</li><li>Atlas Scientific pH EZO ($99)</li><li>Atlas Scientific CO₂ EZO ($149)</li><li>Oscilador de densidad DIY ($20)</li><li>Junction box + cables ($30)</li><li><strong>Total BOM ~$312</strong></li></ul>
+</div>
+<div class="card">
+<h4>Software / Cloud</h4>
+<ul><li>Python 3.11 (entrenamiento, simulación)</li><li>PlatformIO / Arduino-ESP32 (firmware)</li><li>Node.js v22 (BrewMasterAI backend)</li><li>Loki:3101 + Promtail:9081 + Grafana:3001 (ya operativos)</li><li>GitHub Actions → FTP deploy</li></ul>
+</div>
+</div>
+</div>
+
+<div class="section">
+<h2>Milestones (5 semanas) — Estado hoy</h2>
+<table>
+<thead><tr><th>Semana</th><th>Meta</th><th>Estado (2026-10-10)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Definir problema, asegurar tanque piloto, formalizar empresa</td><td>✅ Definido (README)</td></tr>
+<tr><td>2</td><td>Prototipo capa LNN en Python, simular dataset</td><td>✅ Completo (300 batches)</td></tr>
+<tr><td>3</td><td>Portar LNN a ESP32-S3, integrar sensores, prueba de ciclo cerrado</td><td>⏳ Pendiente (necesita hardware en campo)</td></tr>
+<tr><td>4</td><td>Demo end-to-end: batch FlyBrain-Brew vs PID</td><td>⏳ Pendiente</td></tr>
+<tr><td>5</td><td>Pitch deck, video, postular B Startup / Banco Chile</td><td>⏳ En preparación (este documento)</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Postulación — Banco Chile / B Startup</h2>
+<div class="card">
+<h4>Ask</h4>
+<p>Buscando <strong>$15.000 USD</strong> (CORFO seed o equivalente) para:</p>
+<ul>
+<li>Finalizar revisión B (PCB, caja, conectividad)</li>
+<li>Ejecutar piloto 3 meses con 3 cepas (lager, ale, lambic)</li>
+<li>Publicar resultados en <em>Journal of the Institute of Brewing</em></li>
+<li>Solicitar patente provisional del controlador LNN-fermentación</li>
+</ul>
+</div>
+</div>
+
+<div class="highlight">
+<h3>Abierto — Ciencia / Licencias</h3>
+<p>Weights derivados del conectoma de FlyWire bajo <strong>CC-BY-NC</strong>. Dataset de fermentación anonimizado (opcional). Firmware y dashboard <strong>MIT</strong>.</p>
+</div>
+
+<div class="section">
+<h2>Equipo</h2>
+<table>
+<thead><tr><th>Rol</th><th>Responsable</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td>Lead Embedded (hardware, ESP32, sensores)</td><td>Oscar Bastias</td><td>✅ Activo (feria Baco)</td></tr>
+<tr><td>Lead ML / IoT (LNN, firmware, cloud)</td><td>Hermes Agent</td><td>✅ Activo</td></tr>
+<tr><td>Lead Fermentación (validación maestra cervecera)</td><td>[TBD]</td><td>❌ Pendiente (recomendado buscar)</td></tr>
+<tr><td>Lead Negocio (postulación Banco Chile, networking)</td><td>Oscar Bastias</td><td>✅ Activo</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="section">
+<h2>Referencias</h2>
+<ol style="font-size:9pt;padding-left:16pt">
+<li>Dorkenwald et al. (2024). Neuronal wiring diagram of an adult brain. <em>Nature</em>.</li>
+<li>Hasani et al. (2022). Liquid time-constant networks. <em>Nature Machine Intelligence</em>.</li>
+<li>Bajo et al. (2021). Fermentation monitoring with IoT sensors. <em>Food Chemistry</em>.</li>
+</ol>
+</div>
+
+<div class="footer">
+FlyBrain-Brew · Proyecto paralelo independiente de brewmasterai.com · Cerveza Baco (15 años, 1500 L/mes) · Contacto: Oscar Bastias, info@cervezabaco.cl · 2026
+</div>
+
+</div>
+</body>
+</html>

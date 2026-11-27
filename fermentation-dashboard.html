@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlyBrain-Brew Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 {
+            color: #fbbf24;
+            text-align: center;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .chart-container {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #1e293b;
+            border-radius: 12px;
+        }
+        .controls label {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+        .controls input, .controls select {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .controls button {
+            background: #d97706;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .controls button:hover { background: #b45309; }
+        .alarm {
+            background: #7f1d1d;
+            border-left: 5px solid #ef4444;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .alarm.ok {
+            background: #064e35;
+            border-left-color: #10b981;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍺 FlyBrain-Brew: Simulación de Fermentación</h1>
+        <div class="controls">
+            <label>Estilo:</label>
+            <select id="style"><option value="ale">Ale (10 días)</option><option value="lager">Lager (20 días)</option><option value="stout">Stout (14 días)</option></select>
+            <label>SG Inicial:</label><input type="number" id="initial_sg" step="0.001" value="1.053">
+            <label>SG Final:</label><input type="number" id="target_fg" step="0.001" value="1.015">
+            <label>Temperatura Ambiente:</label><input type="number" id="ambient_temp" step="0.1" value="20.0">
+            <label>Salud de levadura:</label><input type="number" id="yeast_health" step="0.01" value="0.85">
+            <label>Ventana de ruido:</label><input type="number" id="noise_level" step="0.0001" value="0.0005">
+            <button id="run-btn">Simular</button>
+        </div>
+
+        <div class="grid">
+            <div class="chart-container">
+                <canvas id="sgChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="co2Chart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="tempPhChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="alarmChart"></canvas>
+            </div>
+        </div>
+
+        <div id="alarms"></div>
+    </div>
+
+    <script>
+        // --- Simulación (misma lógica que simulate_fermentation.py) ---
+        function rand(seed) {
+            seed = (seed * 9301 + 49297) % 233280;
+            return seed / 233280;
+        }
+
+        function simulate(params) {
+            const { style, initial_sg, target_fg, ambient_temp, yeast_health, pitch_rate, nutrient_addition, noise_level, seed } = params;
+
+            let duration_days, k_max;
+            if (style === "ale") { duration_days = 10; k_max = 0.22; }
+            else if (style === "lager") { duration_days = 20; k_max = 0.14; }
+            else { duration_days = 14; k_max = 0.18; }
+
+            const n_hours = duration_days * 24;
+            const max_attenuation = initial_sg - target_fg;
+            const lag_days = 1.0;
+
+            const t = Array.from({ length: n_hours }, (_, i) => i / 24);
+
+            // SG (logística)
+            const sg = t.map(ti => {
+                const logistic = 1.0 / (1.0 + Math.exp(-k_max * (ti - lag_days) * 24));
+                return initial_sg - max_attenuation * logistic;
+            });
+            const sg_final = Math.min(...sg);
+
+            // Temperatura
+            const daily_amp = 1.5;
+            const exotherm_peak = 2.5 * yeast_health;
+            const exotherm_time = 24 * (lag_days + 3);
+            const exotherm = t.map(ti => exotherm_peak * Math.exp(-Math.abs(ti - exotherm_time / 24) / 1.5));
+            const base_temp = ambient_temp;
+            const temp = t.map((ti, i) => {
+                const daily = daily_amp * Math.sin(2 * Math.PI * ti);
+                const noise = (Math.random() - 0.5) * 0.2;
+                return base_temp + daily + exotherm[i] + noise;
+            });
+            const temp_max = Math.max(...temp);
+
+            // pH (logístico descendente)
+            const ph_initial = 5.2;
+            const ph_final = 4.1 + (0.5 - yeast_health) * 0.3;
+            const ph = t.map(ti => {
+                const logistic = 1.0 / (1.0 + Math.exp(-0.9 * (ti - lag_days) * 24));
+                return ph_initial - (ph_initial - ph_final) * logistic;
+            });
+
+            // CO2 (gaussiano)
+            const co2_base = 5.0;
+            const co2_peak = 45.0 * yeast_health * pitch_rate + nutrient_addition * 10;
+            const co2 = t.map((ti, i) => {
+                const gauss = Math.exp(-0.5 * ((ti - exotherm_time / 24) / 1.2) ** 2);
+                return co2_base + (co2_peak - co2_base) * gauss + (Math.random() - 0.5) * 4;
+            });
+            const co2_max = Math.max(...co2);
+
+            // Añadir ruido a SG, temp, pH
+            const sg_noisy = sg.map(v => v + (Math.random() - 0.5) * noise_level * 2);
+            const temp_noisy = temp.map(v => v + (Math.random() - 0.5) * 0.3);
+            const ph_noisy = ph.map(v => v + (Math.random() - 0.5) * 0.04);
+
+            return {
+                t, sg: sg_noisy, temp: temp_noisy, ph: ph_noisy, co2,
+                duration_days, duration_hours: n_hours,
+                sg_final: sg_noisy[sg_noisy.length - 1],
+                sg_min: sg_final,
+                ph_final: ph_noisy[ph_noisy.length - 1],
+                temp_max,
+                co2_max
+            };
+        }
+
+        // --- Alertas ---
+        function checkAlarms(data) {
+            const alarms = [];
+            if (data.temp_max > 26) alarms.push({ level: "warning", msg: `Pico de temperatura excesivo: ${data.temp_max.toFixed(1)}°C (límite ~26°C)` });
+            if (data.sg_final < data.sg_min - 0.005) alarms.push({ level: "ok", msg: `SG descendido correctamente a ${data.sg_final.toFixed(3)}` });
+            if (data.ph_final > 4.2) alarms.push({ level: "warning", msg: `pH final alto (${data.ph_final.toFixed(2)}), riesgo de infección` });
+            if (data.co2_max > 50) alarms.push({ level: "warning", msg: `CO2 pico elevado: ${data.co2_max.toFixed(1)} mg/L/h` });
+            else if (data.co2_max > 20) alarms.push({ level: "ok", msg: `CO2 en rango saludable: ${data.co2_max.toFixed(1)} mg/L/h` });
+            if (data.ph_final < 3.8) alarms.push({ level: "warning", msg: `pH muy bajo (${data.ph_final.toFixed(2)}), posible sobre-acidificación` });
+            return alarms;
+        }
+
+        function renderAlarms(alarms) {
+            const el = document.getElementById("alarms");
+            el.innerHTML = "";
+            alarms.forEach(a => {
+                const div = document.createElement("div");
+                div.className = `alarm ${a.level}`;
+                div.textContent = `[${a.level.toUpperCase()}] ${a.msg}`;
+                el.appendChild(div);
+            });
+        }
+
+        // --- Gráficos ---
+        let charts = {}
+
+        function initCharts() {
+            const ctx = id => document.getElementById(id).getContext("2d");
+            charts.sg = new Chart(ctx("sgChart"), {
+                type: "line", data: { labels: [], datasets: [{ label: "SG", borderColor: "#38bdf8", backgroundColor: "rgba(56,178,248,0.1)", fill: true, tension: 0.3 }] },
+                options: { responsive: true, animation: false, scales: { y: { beginAtZero: false } } }
+            });
+            charts.co2 = new Chart(ctx("co2Chart"), {
+                type: "line", data: { labels: [], datasets: [{ label: "CO2 (mg/L/h)", borderColor: "#a78bfa", backgroundColor: "rgba(167,139,255,0.1)", fill: true, tension: 0.3 }] },
+                options: { responsive: true, animation: false, scales: { y: { beginAtZero: true } } }
+            });
+            charts.tip = new Chart(ctx("tempPhChart"), {
+                type: "line", data: { labels: [], datasets: [
+                    { label: "Temp (°C)", borderColor: "#fbbf24", yAxisID: "y" },
+                    { label: "pH", borderColor: "#34d399", yAxisID: "y1" }
+                ]},
+                options: { responsive: true, animation: false,
+                    scales: {
+                        y: { position: "left", title: { display: true, text: "Temperatura" } },
+                        y1: { position: "right", title: { display: true, text: "pH" } }
+                    }
+                }
+            });
+            charts.alarm = new Chart(ctx("alarmChart"), {
+                type: "line", data: { labels: [], datasets: [
+                    { label: "Temperatura", borderColor: "#fbbf24" },
+                    { label: "CO2", borderColor: "#a78bfa" },
+                    { label: "pH", borderColor: "#34d399" }
+                ]},
+                options: { responsive: true, animation: false, scales: { y: { beginAtZero: false } }, plugins: { title: { display: true, text: "Métricas vs umbrales de alarma" } } }
+            });
+        }
+
+        function updateCharts(data) {
+            const labels = data.t.map(ti => ti.toFixed(1));
+            charts.sg.data.labels = labels;
+            charts.sg.data.datasets[0].data = data.sg;
+            charts.sg.update();
+
+            charts.co2.data.labels = labels;
+            charts.co2.data.datasets[0].data = data.co2;
+            charts.co2.update();
+
+            charts.tip.data.labels = labels;
+            charts.tip.data.datasets[0].data = data.temp;
+            charts.tip.data.datasets[1].data = data.ph;
+            charts.tip.update();
+
+            charts.alarm.data.labels = labels;
+            charts.alarm.data.datasets[0].data = data.temp;
+            charts.alarm.data.datasets[1].data = data.co2;
+            charts.alarm.data.datasets[2].data = data.ph.map(v => v * 5); // escalar pH a 0-25 para visualización
+            charts.alarm.update();
+        }
+
+        function runSim() {
+            const params = {
+                style: document.getElementById("style").value,
+                initial_sg: parseFloat(document.getElementById("initial_sg").value),
+                target_fg: parseFloat(document.getElementById("target_fg").value),
+                ambient_temp: parseFloat(document.getElementById("ambient_temp").value),
+                yeast_health: parseFloat(document.getElementById("yeast_health").value),
+                pitch_rate: 1.0,
+                nutrient_addition: 0.0,
+                noise_level: parseFloat(document.getElementById("noise_level").value),
+                seed: Math.floor(Math.random() * 100000)
+            };
+            const data = simulate(params);
+            updateCharts(data);
+            renderAlarms(checkAlarms(data));
+        }
+
+        document.getElementById("run-btn").addEventListener("click", runSim);
+        initCharts();
+        runSim(); // simulación inicial
+    </script>
+</body>
+</html>
